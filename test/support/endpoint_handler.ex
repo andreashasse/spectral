@@ -27,6 +27,11 @@ defmodule EndpointHandler do
   def list(_conn), do: []
 
   # Same-module alias with no annotation — description should be inherited from t()
+  spectral(summary: "Tagged resource", tags: ["partner", "beta"])
+
+  @spec tagged(map()) :: map()
+  def tagged(_conn), do: %{}
+
   @type t_alias :: t()
 
   # Documented alias — local annotation takes precedence over the referenced type's doc

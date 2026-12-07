@@ -106,6 +106,9 @@ defmodule Spectral do
   - `summary` - Short one-line summary of the function / endpoint
   - `description` - A detailed description
   - `deprecated` - Whether the function is deprecated (boolean)
+  - `tags` - List of tag strings, emitted as the `tags` of the OpenAPI operation, e.g.
+    `spectral(summary: "Create a login link", tags: ["partner"])`. A value that is not a
+    list of strings raises when the module's type info is built.
   """
   defmacro spectral(metadata) when is_list(metadata) do
     line = __CALLER__.line
