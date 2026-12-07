@@ -3,3 +3,81 @@
 [tools]
 erlang = "28.2"
 elixir = "1.19-otp-28"
+
+# Tasks replace the old Makefile: `mise run <task>`, `mise tasks` lists them.
+
+[tasks.compile]
+description = "Compile, with warnings as errors"
+run = "mix compile --force --warnings-as-errors"
+
+[tasks.check_format]
+description = "Check formatting (read-only)"
+run = "mix format --check-formatted"
+
+[tasks.format]
+description = "Format the code"
+run = "mix format"
+
+[tasks.credo]
+description = "Credo, strict"
+run = "mix credo --strict"
+
+[tasks.duplication]
+description = "Find duplicated code"
+run = "mix ex_dna"
+
+[tasks.type_check]
+description = "Dialyzer"
+run = "mix dialyzer"
+
+[tasks.test]
+description = "Run the tests"
+run = "mix test"
+
+[tasks.shell]
+description = "IEx with the project loaded"
+raw = true
+run = "iex -S mix"
+
+[tasks.cover_diff]
+description = "Check that the new lines are covered, against main"
+run = [
+  "mix test --cover --export-coverage default",
+  "mix cover_diff --base-branch main",
+]
+
+[tasks.perf]
+description = "Run the performance benchmark"
+run = "mix run bench/perf_benchmark.exs"
+
+# The checks run one after the other: they share _build.
+[tasks.ci]
+description = "Everything CI runs"
+run = [
+  { task = "compile" },
+  { task = "test" },
+  { task = "credo" },
+  { task = "duplication" },
+  { task = "type_check" },
+  { task = "check_format" },
+]
+
+[tasks.release]
+description = "Tag, publish to Hex and create the GitHub release (run on main)"
+shell = "bash -c"
+raw = true
+run = '''
+echo "Last 5 tags:"
+git tag --sort=-version:refname | head -n 5
+echo ""
+read -r -p "Enter the next tag (e.g., 1.0.0): " tag
+[ -n "$tag" ] || { echo "Tag cannot be empty. Aborted."; exit 1; }
+read -r -p "Did you update the README install instructions? (Y/N) " a
+[ "$a" = "Y" ] || { echo "Aborted."; exit 1; }
+git tag "$tag" &&
+mix compile &&
+mix hex.publish &&
+git push origin "$tag" &&
+gh release create "$tag" --title "v$tag" --notes "$(sed -n "/## \[$tag\]/,/## \[/p" CHANGELOG.md | sed '$d' | tail -n +2)" &&
+echo "Released and tagged as $tag with GitHub release"
+'''

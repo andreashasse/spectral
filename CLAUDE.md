@@ -19,7 +19,7 @@ deps/spectra/test/       # spectra's own tests
 ## Development Commands
 
 ```bash
-make test                        # Run all tests
+mise run test                        # Run all tests
 mix test test/spectral_test.exs  # Run specific test file
 mix test test/spectral_test.exs:42  # Run test at specific line
 mix deps.update spectra          # Update the spectra dependency
@@ -27,7 +27,7 @@ mix deps.update spectra          # Update the spectra dependency
 
 IMPORTANT: Always run before committing or reporting a task complete:
 ```bash
-make format && make ci
+mise run format && mise run ci
 ```
 
 ## Architecture

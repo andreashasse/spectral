@@ -26,15 +26,15 @@ Most implementation complexity lives in `:spectra`/`:spectra_openapi`. Spectral'
 
 ```bash
 # Full CI (must pass before committing)
-make ci                          # compile + test + credo + dialyzer + format check
+mise run ci                          # compile + test + credo + dialyzer + format check
 
 # Individual steps
-make compile                     # mix compile --force --warnings-as-errors
-make test                        # mix test
-make credo                       # mix credo --strict
-make type_check                  # mix dialyzer
-make format                      # mix format  (auto-fix formatting)
-make check_format                # mix format --check-formatted  (CI check, read-only)
+mise run compile                     # mix compile --force --warnings-as-errors
+mise run test                        # mix test
+mise run credo                       # mix credo --strict
+mise run type_check                  # mix dialyzer
+mise run format                      # mix format  (auto-fix formatting)
+mise run check_format                # mix format --check-formatted  (CI check, read-only)
 
 # Run a single test file
 mix test test/spectral_test.exs
@@ -46,14 +46,14 @@ mix test test/spectral_test.exs:45
 mix test --only "encode json"
 
 # Interactive shell
-make shell                       # iex -S mix
+mise run shell                       # iex -S mix
 
 # Dependencies
 mix deps.get
 mix deps.update spectra
 ```
 
-**Always run `make format` then `make ci` after any change.** Both must pass cleanly.
+**Always run `mise run format` then `mise run ci` after any change.** Both must pass cleanly.
 
 ## Code Style
 

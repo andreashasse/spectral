@@ -116,13 +116,13 @@ Once the user confirms (or corrects the plan), work through all approved "Must f
 2. Run `mix test path/to/test_file.exs` to confirm the test fails.
 3. Implement the fix in the source code.
 4. Run `mix test path/to/test_file.exs` to confirm the test now passes.
-5. Run `make format && make ci` to verify nothing else regresses.
+5. Run `mise run format && mise run ci` to verify nothing else regresses.
 
 ### If the fix is a style or design problem:
 
 1. Apply the fix to the code.
 2. Consider: **Is this a pattern that will recur?** If so, add a concise guideline to `CLAUDE.md` under the appropriate section to prevent the same issue from appearing in future code. Keep CLAUDE.md additions short and actionable — one bullet or sentence.
-3. Run `make format && make ci` after any code changes.
+3. Run `mise run format && mise run ci` after any code changes.
 
 ### If the fix is "nice to have" or disagreed with:
 
@@ -147,7 +147,7 @@ gh pr comment PR_NUMBER --body "Opened #ISSUE_NUMBER to track: BRIEF_DESCRIPTION
 After all fixes are applied:
 
 ```bash
-make format && make ci
+mise run format && mise run ci
 ```
 
 All checks must pass before finishing.

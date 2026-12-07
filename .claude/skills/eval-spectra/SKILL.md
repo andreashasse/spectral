@@ -90,7 +90,7 @@ For each change (required fixes first, then improvements):
 1. Write or update tests first in `test/` covering the new behaviour
 2. Run `mix test` — confirm the tests fail as expected
 3. Implement the change in `lib/`
-4. Run `make format && make ci` — all checks must pass
+4. Run `mise run format && mise run ci` — all checks must pass
 
 If a change is backwards-incompatible and affects the public API of *this* project, flag it to the user before implementing.
 
