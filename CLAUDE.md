@@ -16,19 +16,9 @@ deps/spectra/include/    # Header files (.hrl)
 deps/spectra/test/       # spectra's own tests
 ```
 
-## Development Commands
+## Commands
 
-```bash
-mise run test                        # Run all tests
-mix test test/spectral_test.exs  # Run specific test file
-mix test test/spectral_test.exs:42  # Run test at specific line
-mix deps.update spectra          # Update the spectra dependency
-```
-
-IMPORTANT: Always run before committing or reporting a task complete:
-```bash
-mise run format && mise run ci
-```
+Tasks live in `mise.toml`; `mise tasks` lists them. Always run `mise run format && mise run ci` before committing or reporting a task complete.
 
 ## Architecture
 
@@ -50,7 +40,7 @@ Main API: `encode/4-5`, `decode/4-5`, `schema/3`, and bang variants. Also contai
 
 **`spectral/1` macro** accepts:
 - For types: `title`, `description`, `examples`, `examples_function`, `type_parameters`
-- For function specs: `summary`, `description`, `deprecated`
+- For function specs: `summary`, `description`, `deprecated`, `tags` (list of strings)
 
 `type_parameters` is stripped before calling `:spectra_type.add_doc_to_type/2` (which would reject it) and applied separately to `meta.parameters` — this value is forwarded as the `params` argument to `Spectral.Codec` callbacks.
 
@@ -68,7 +58,7 @@ Wraps `:spectra_type_info`. Key functions: `new/2`, `get_module/1`, `find_type/3
 
 ### `Spectral.OpenAPI` (lib/spectral/openapi.ex)
 
-Builder pattern for OpenAPI specs. Use `endpoint/2-5` then pipe through `add_response/2`, `with_request_body/3-4`, `with_parameter/3`, then `endpoints_to_openapi/2`.
+Builder pattern for OpenAPI specs. Use `endpoint/2-5` (`endpoint/3` takes an operation doc map, e.g. with `tags`, for endpoints that don't come from a module) then pipe through `add_response/2`, `with_request_body/3-4`, `with_parameter/3`, then `endpoints_to_openapi/2`.
 
 `endpoint/5` reads function metadata from `module.__spectra_type_info__()` — the module must `use Spectral` and have a `spectral` annotation before the relevant `@spec`.
 
@@ -81,21 +71,8 @@ Builder pattern for OpenAPI specs. Use `endpoint/2-5` then pipe through `add_res
 
 ## Performance Benchmarks
 
-Run the benchmark with:
-
-```bash
-mix run bench/perf_benchmark.exs
-```
-
-After running, append the results to `perf.md` using the current version (from `mix.exs`) as the section header.
+`mise run perf`, then append the results to `perf.md` under the current version (from `mix.exs`) as the section header.
 
 ## Coverage
 
-Use `cover_diff` to check for dead or untested code introduced by a change:
-
-```bash
-mix test --cover --export-coverage default
-mix cover_diff --base-branch main
-```
-
-When adding new code, run `cover_diff` to confirm all new lines are exercised by tests. Uncovered lines in a diff are a signal to either add tests or remove dead code.
+`mise run cover_diff` checks that the lines added against `main` are covered. Uncovered lines in a diff mean either add tests or remove dead code.

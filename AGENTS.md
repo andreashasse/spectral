@@ -19,41 +19,13 @@ Most implementation complexity lives in `:spectra`/`:spectra_openapi`. Spectral'
 | `lib/spectral.ex` | Main API + `spectral/1` macro + `use Spectral` |
 | `lib/spectral/openapi.ex` | OpenAPI builder API |
 | `lib/spectral/error.ex` | `Spectral.Error` exception/struct |
-| `lib/spectral/type_info.ex` | Internal type introspection helpers |
+| `lib/spectral/type_info.ex` | Type introspection helpers (wraps `:spectra_type_info`) |
+| `lib/spectral/codec.ex` | `Spectral.Codec` behaviour for custom codecs |
 | `test/support/` | Fixture modules compiled only in test env |
 
-## Build / Lint / Test Commands
+## Commands
 
-```bash
-# Full CI (must pass before committing)
-mise run ci                          # compile + test + credo + dialyzer + format check
-
-# Individual steps
-mise run compile                     # mix compile --force --warnings-as-errors
-mise run test                        # mix test
-mise run credo                       # mix credo --strict
-mise run type_check                  # mix dialyzer
-mise run format                      # mix format  (auto-fix formatting)
-mise run check_format                # mix format --check-formatted  (CI check, read-only)
-
-# Run a single test file
-mix test test/spectral_test.exs
-
-# Run a single test by line number
-mix test test/spectral_test.exs:45
-
-# Run tests matching a name pattern
-mix test --only "encode json"
-
-# Interactive shell
-mise run shell                       # iex -S mix
-
-# Dependencies
-mix deps.get
-mix deps.update spectra
-```
-
-**Always run `mise run format` then `mise run ci` after any change.** Both must pass cleanly.
+Tasks live in `mise.toml`; `mise tasks` lists them. **Always run `mise run format` then `mise run ci` after any change.** Both must pass cleanly.
 
 ## Code Style
 
