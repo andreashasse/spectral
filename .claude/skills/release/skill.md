@@ -123,6 +123,7 @@ Then proceed based on the answer:
 ## Important Notes
 
 - Do NOT run `mise run release` — the user will do that after the PR is merged
+- When the release commit is ready, end by telling the user the exact command to run on `main` after the PR is merged, with the version you prepared: `mise run release X.Y.Z` (for example `mise run release 0.17.2`). The task refuses to run unless CHANGELOG.md has a `## [X.Y.Z]` section and the README install instructions show `~> X.Y.Z`.
 - Do NOT create git tags — `mise run release` handles tagging and publishing
 - Do NOT merge the pull request — the user reviews and merges
 - Try to write clear, user-focused changelog entries
