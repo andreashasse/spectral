@@ -48,7 +48,7 @@ You are tasked with updating the `spectra` Erlang library dependency to the late
      - Changed behavior or limitations
      - Updated examples
      - Version numbers in installation instructions
-   - Update `CLAUDE.md` if architectural changes are needed
+   - Update `AGENTS.md` if architectural changes are needed
 
 7. **Run Tests and Checks**
    Execute the following commands in sequence:
