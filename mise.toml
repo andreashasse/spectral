@@ -72,7 +72,7 @@ grep -q "^## \[$tag\]" CHANGELOG.md || { echo "Error: CHANGELOG.md has no '## [$
 grep -q "~> $tag" README.md || { echo "Error: README.md does not show '~> $tag' in its install instructions."; exit 1; }
 git tag "$tag" || exit 1
 # The publish step asks for confirmation, so it reads from the terminal.
-if mix compile && mix hex.publish < /dev/tty; then
+if mix deps.get && mix compile && mix hex.publish < /dev/tty; then
   git push origin "$tag" &&
   gh release create "$tag" --title "v$tag" --notes "$(sed -n "/## \[$tag\]/,/## \[/p" CHANGELOG.md | sed '$d' | tail -n +2)" &&
   echo "Released and tagged as $tag"
