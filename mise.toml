@@ -1,0 +1,84 @@
+# Tool versions for local development and releases. Install them with `mise install`.
+# Keep in step with the CI matrix in .github/workflows/ci.yml.
+[tools]
+erlang = "28.2"
+elixir = "1.19-otp-28"
+
+# Tasks replace the old Makefile: `mise run <task>`, `mise tasks` lists them.
+
+[tasks.compile]
+description = "Compile, with warnings as errors"
+run = "mix compile --force --warnings-as-errors"
+
+[tasks.check_format]
+description = "Check formatting (read-only)"
+run = "mix format --check-formatted"
+
+[tasks.format]
+description = "Format the code"
+run = "mix format"
+
+[tasks.credo]
+description = "Credo, strict"
+run = "mix credo --strict"
+
+[tasks.duplication]
+description = "Find duplicated code"
+run = "mix ex_dna"
+
+[tasks.type_check]
+description = "Dialyzer"
+run = "mix dialyzer"
+
+[tasks.test]
+description = "Run the tests"
+run = "mix test"
+
+[tasks.shell]
+description = "IEx with the project loaded"
+raw = true
+run = "iex -S mix"
+
+[tasks.cover_diff]
+description = "Check that the new lines are covered, against main"
+run = [
+  "mix test --cover --export-coverage default",
+  "mix cover_diff --base-branch main",
+]
+
+[tasks.perf]
+description = "Run the performance benchmark"
+run = "mix run bench/perf_benchmark.exs"
+
+# The checks run one after the other: they share _build.
+[tasks.ci]
+description = "Everything CI runs"
+run = [
+  { task = "compile" },
+  { task = "test" },
+  { task = "credo" },
+  { task = "duplication" },
+  { task = "type_check" },
+  { task = "check_format" },
+]
+
+[tasks.release]
+description = "Tag, publish to Hex and create the GitHub release (run on main), e.g. mise run release 0.17.2"
+usage = 'arg "<tag>" help="The version to release, as in CHANGELOG.md and the git tag, e.g. 0.17.2"'
+run = '''
+#!/usr/bin/env bash
+tag="$usage_tag"
+grep -q "^## \[$tag\]" CHANGELOG.md || { echo "Error: CHANGELOG.md has no '## [$tag]' section."; exit 1; }
+grep -q "~> $tag" README.md || { echo "Error: README.md does not show '~> $tag' in its install instructions."; exit 1; }
+git tag "$tag" || exit 1
+# The publish step asks for confirmation, so it reads from the terminal.
+if mix compile && mix hex.publish < /dev/tty; then
+  git push origin "$tag" &&
+  gh release create "$tag" --title "v$tag" --notes "$(sed -n "/## \[$tag\]/,/## \[/p" CHANGELOG.md | sed '$d' | tail -n +2)" &&
+  echo "Released and tagged as $tag"
+else
+  echo "Publish failed, removing local tag $tag."
+  git tag -d "$tag"
+  exit 1
+fi
+'''

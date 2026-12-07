@@ -70,6 +70,19 @@ defmodule Spectral.FunctionMetaTest do
       assert endpoint.doc[:description] == "Returns a resource by ID"
     end
 
+    test "carries tags from the spectral annotation into the endpoint doc and the operation" do
+      endpoint = Spectral.OpenAPI.endpoint(:get, "/tagged", EndpointHandler, :tagged, 1)
+      assert endpoint.doc == %{summary: "Tagged resource", tags: ["partner", "beta"]}
+
+      {:ok, json} =
+        Spectral.OpenAPI.endpoints_to_openapi(%{title: "T", version: "1"}, [
+          Spectral.OpenAPI.add_response(endpoint, Spectral.OpenAPI.response(200, "OK"))
+        ])
+
+      spec = json |> IO.iodata_to_binary() |> :json.decode()
+      assert spec["paths"]["/tagged"]["get"]["tags"] == ["partner", "beta"]
+    end
+
     test "returns undocumented endpoint when function has no spectral annotation" do
       endpoint = Spectral.OpenAPI.endpoint(:get, "/persons", EndpointHandler, :list, 1)
       assert endpoint.method == :get

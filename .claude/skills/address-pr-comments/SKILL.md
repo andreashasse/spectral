@@ -1,6 +1,6 @@
 ---
 name: address-pr-comments
-description: Review and address open (unresolved) GitHub PR review comments. Assesses relevance, correctness, and whether to implement in this PR or as a follow-up. For bugs, writes a failing test first. For design issues, considers updating CLAUDE.md.
+description: Review and address open (unresolved) GitHub PR review comments. Assesses relevance, correctness, and whether to implement in this PR or as a follow-up. For bugs, writes a failing test first. For design issues, considers updating AGENTS.md.
 ---
 
 # Address PR Comments Skill
@@ -93,7 +93,7 @@ Before implementing anything, show the full assessment as a table:
 | # | File / Location | Reviewer | Rating | Timing | Proposed Action |
 |---|----------------|----------|--------|--------|-----------------|
 | 1 | `lib/foo.ex:42` | alice | Must fix | This PR | Write failing test, then fix |
-| 2 | `lib/bar.ex:10` | bob | Should fix | This PR | Fix code; consider CLAUDE.md addition |
+| 2 | `lib/bar.ex:10` | bob | Should fix | This PR | Fix code; consider AGENTS.md addition |
 | 3 | `lib/baz.ex:55` | alice | Should fix | Follow-up | Open GitHub issue |
 | 4 | `lib/qux.ex:7`  | bob | No longer applicable | — | Skip |
 | 5 | `lib/quux.ex:3` | carol | Disagree | — | Leave as-is |
@@ -116,13 +116,13 @@ Once the user confirms (or corrects the plan), work through all approved "Must f
 2. Run `mix test path/to/test_file.exs` to confirm the test fails.
 3. Implement the fix in the source code.
 4. Run `mix test path/to/test_file.exs` to confirm the test now passes.
-5. Run `make format && make ci` to verify nothing else regresses.
+5. Run `mise run format && mise run ci` to verify nothing else regresses.
 
 ### If the fix is a style or design problem:
 
 1. Apply the fix to the code.
-2. Consider: **Is this a pattern that will recur?** If so, add a concise guideline to `CLAUDE.md` under the appropriate section to prevent the same issue from appearing in future code. Keep CLAUDE.md additions short and actionable — one bullet or sentence.
-3. Run `make format && make ci` after any code changes.
+2. Consider: **Is this a pattern that will recur?** If so, add a concise guideline to `AGENTS.md` under the appropriate section to prevent the same issue from appearing in future code. Keep AGENTS.md additions short and actionable — one bullet or sentence.
+3. Run `mise run format && mise run ci` after any code changes.
 
 ### If the fix is "nice to have" or disagreed with:
 
@@ -147,7 +147,7 @@ gh pr comment PR_NUMBER --body "Opened #ISSUE_NUMBER to track: BRIEF_DESCRIPTION
 After all fixes are applied:
 
 ```bash
-make format && make ci
+mise run format && mise run ci
 ```
 
 All checks must pass before finishing.
@@ -159,13 +159,13 @@ Report back with a table covering every unresolved comment:
 | # | File / Location | Reviewer | Assessment | Action Taken |
 |---|----------------|----------|------------|--------------|
 | 1 | `lib/foo.ex:42` | alice | Must fix — off-by-one error | Test added, fixed |
-| 2 | `lib/bar.ex:10` | bob | Should fix — design concern | Fixed; added CLAUDE.md guideline |
+| 2 | `lib/bar.ex:10` | bob | Should fix — design concern | Fixed; added AGENTS.md guideline |
 | 3 | `lib/baz.ex:55` | alice | Follow-up — larger refactor | Opened #42 |
 | 4 | `lib/qux.ex:7`  | bob | No longer applicable | Skipped |
 | 5 | `lib/quux.ex:3` | carol | Disagree — code is correct | Left as-is; explanation: ... |
 
 Then list:
 - **Tests added**: function names and files
-- **CLAUDE.md additions**: what was added and why
+- **AGENTS.md additions**: what was added and why
 - **Issues created**: issue numbers and titles
 - **CI status**: pass/fail
