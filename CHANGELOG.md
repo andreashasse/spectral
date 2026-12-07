@@ -8,6 +8,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ## [0.17.1] - 2026-12-07
+
 ### Added
 - `spectral(tags: ["partner"])` before a `@spec` sets the `tags` of the function's OpenAPI operation. `Spectral.OpenAPI.endpoint/5` picks it up. Requires spectra 0.17.2, which accepts `tags` in a function annotation. A value that is not a list of strings raises `{:invalid_spectra_field, :tags, value}`.
 
