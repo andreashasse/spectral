@@ -23,6 +23,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Breaking**: The literal types `true` and `false` encode as JSON booleans, not strings. Decoding rejects the strings `"true"` and `"false"` that older versions wrote.
 - **Breaking**: OpenAPI generation raises `ArgumentError` when two different types get the same component name, or when two endpoints have the same path and method. Before, one of them was dropped.
 - **Breaking**: `nil` for `only` or `field_aliases` raises, and `type_parameters: nil` reaches the codec as `nil`. Before, `nil` meant not set.
+- With `:binary_string` and `:string`, `min_length`, `max_length` and `pattern` are now checked for `binary()` types too. Before, only `String.t()` types were checked.
 - An invalid `spectral` field raises an `ArgumentError` that names the module and the type or function.
 
 ### Fixed
