@@ -559,7 +559,7 @@ not enforce for you.
 
 ## Type Parameters
 
-The `type_parameters` key in a `spectral` attribute attaches a static value to a type. Codecs read it inside `encode/6`, `decode/6`, and `schema/5` by calling `:spectra_type.parameters/1` on the `target_type` argument. When `type_parameters` is absent, that call returns `:undefined`.
+The `type_parameters` key in a `spectral` attribute attaches a static value to a type. Codecs read it inside `encode/6`, `decode/6`, and `schema/5` by calling `:spectra_type.parameters/1` on the `target_type` argument. When `type_parameters` is absent, that call returns `:undefined`. It also does so when the type is used inside another type, such as in a struct field. A codec that must work there reads the parameters from its own type info, as [`MyIds`](#codec-specific-configuration) does.
 
 ### String and binary constraints
 
@@ -602,34 +602,40 @@ defmodule MyIds do
   @type org_id :: String.t()
 
   @impl Spectral.Codec
-  def encode(_format, MyIds, {:type, type, 0}, id, _sp_type, prefix, _config)
-      when type in [:user_id, :org_id] and is_binary(id) do
-    {:ok, prefix <> id}
-  end
-
-  def encode(_format, MyIds, {:type, type, 0}, data, _sp_type, _prefix, _config)
+  def encode(_format, _caller_type_info, {:type, type, 0}, _target_type, id, _config)
       when type in [:user_id, :org_id] do
-    {:error, [%Spectral.Error{type: :type_mismatch, location: [], context: %{type: {:type, type, 0}, value: data}}]}
+    if is_binary(id), do: {:ok, prefix(type) <> id}, else: mismatch(type, id)
   end
 
-  def encode(_format, _module, _type_ref, _data, _sp_type, _params, _config), do: :continue
+  def encode(_format, _caller_type_info, _type_ref, _target_type, _data, _config), do: :continue
 
   @impl Spectral.Codec
-  def decode(_format, MyIds, {:type, type, 0}, encoded, _sp_type, prefix, _config)
-      when type in [:user_id, :org_id] and is_binary(encoded) do
-    prefix_len = byte_size(prefix)
+  def decode(_format, _caller_type_info, {:type, type, 0}, _target_type, encoded, _config)
+      when type in [:user_id, :org_id] do
+    prefix = prefix(type)
 
     case encoded do
-      <<^prefix::binary-size(prefix_len), id::binary>> -> {:ok, id}
-      _ -> {:error, [%Spectral.Error{type: :type_mismatch, location: [], context: %{type: {:type, type, 0}, value: encoded}}]}
+      <<^prefix::binary-size(byte_size(prefix)), id::binary>> -> {:ok, id}
+      _ -> mismatch(type, encoded)
     end
   end
 
-  def decode(_format, _module, _type_ref, _input, _sp_type, _params, _config), do: :continue
+  def decode(_format, _caller_type_info, _type_ref, _target_type, _input, _config), do: :continue
 
   @impl Spectral.Codec
-  def schema(_format, MyIds, {:type, type, 0}, _sp_type, prefix, _config) when type in [:user_id, :org_id] do
-    %{type: "string", pattern: "^" <> prefix}
+  def schema(_format, _caller_type_info, {:type, type, 0}, _target_type, _config)
+      when type in [:user_id, :org_id] do
+    %{type: "string", pattern: "^" <> prefix(type)}
+  end
+
+  def schema(_format, _caller_type_info, _type_ref, _target_type, _config), do: :continue
+
+  defp prefix(type) do
+    __spectra_type_info__() |> Spectral.TypeInfo.get_type(type, 0) |> :spectra_type.parameters()
+  end
+
+  defp mismatch(type, value) do
+    {:error, [%Spectral.Error{type: :type_mismatch, location: [], context: %{type: {:type, type, 0}, value: value}}]}
   end
 end
 ```

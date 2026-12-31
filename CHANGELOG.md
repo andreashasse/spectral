@@ -28,6 +28,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 - JSON Schema and OpenAPI generation supports recursive types.
+- A type that uses an Erlang module, such as `:calendar.date()`, or a keyword list with two or more keys, such as `[a: integer(), b: atom()]`, no longer stops compilation.
+- A type name that starts with an alias or `__MODULE__`, such as `Pay.Card.t()` after `alias My.Pay`, refers to the right module.
 - The JSON Schema of a map with integer keys, such as `%{1 => binary()}`, no longer raises.
 - Variables in a `when` clause of a `@spec` are replaced also inside other types, such as `[a]`.
 

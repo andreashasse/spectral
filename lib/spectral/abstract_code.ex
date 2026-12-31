@@ -174,13 +174,13 @@ defmodule Spectral.AbstractCode do
     {:__aliases__, meta, [mod]}
   end
 
-  # Resolve __aliases__ with a single short name using alias_map
-  defp resolve_ref({:__aliases__, meta, [short_name]}, _mod, alias_map)
-       when is_atom(short_name) and map_size(alias_map) > 0 do
-    case Map.fetch(alias_map, short_name) do
-      {:ok, full_module} -> {:__aliases__, meta, [full_module]}
-      :error -> {:__aliases__, meta, [short_name]}
-    end
+  # Only the first segment of a module name can be __MODULE__ or an alias
+  defp resolve_ref({:__aliases__, meta, [{:__MODULE__, _, _} | rest]}, mod, _alias_map) do
+    {:__aliases__, meta, [mod | rest]}
+  end
+
+  defp resolve_ref({:__aliases__, meta, [first | rest]}, _mod, alias_map) do
+    {:__aliases__, meta, [Map.get(alias_map, first, first) | rest]}
   end
 
   defp resolve_ref({tag, meta, args}, mod, alias_map) when is_list(args) do
@@ -270,6 +270,11 @@ defmodule Spectral.AbstractCode do
     sp_list(type: convert_type(elem_ast))
   end
 
+  # Keyword list type  [a: type, b: type]  — means list({:a, type} | {:b, type})
+  defp convert_type([_first, _second | _rest] = elem_asts) do
+    sp_list(type: sp_union(types: Enum.map(elem_asts, &convert_type/1)))
+  end
+
   # Empty list literal  []  → nil literal (same as Erlang nil)
   defp convert_type([]) do
     sp_literal(value: [], binary_value: "[]")
@@ -281,6 +286,15 @@ defmodule Spectral.AbstractCode do
     module = Module.concat(aliases)
     converted_args = Enum.map(args, &convert_type/1)
     sp_remote_type(mfargs: {module, type_name, converted_args}, arity: length(converted_args))
+  end
+
+  # Remote type in an Erlang module  :module.type()
+  defp convert_type({{:., _dmeta, [module, type_name]}, _meta, args})
+       when is_atom(module) and is_atom(type_name) and is_list(args) do
+    sp_remote_type(
+      mfargs: {module, type_name, Enum.map(args, &convert_type/1)},
+      arity: length(args)
+    )
   end
 
   # Struct  %MyStruct{field: type, ...}
