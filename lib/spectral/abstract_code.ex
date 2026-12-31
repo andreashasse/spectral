@@ -305,7 +305,7 @@ defmodule Spectral.AbstractCode do
 
   # Map  %{...}  — {:%{}, meta, fields}
   defp convert_type({:%{}, _meta, fields}) when is_list(fields) do
-    map_fields = Enum.flat_map(fields, &convert_map_field/1)
+    map_fields = Enum.map(fields, &convert_map_field/1)
     {struct_name, final_fields} = extract_struct_name(map_fields)
     # Non-struct maps use :undefined (matching Erlang spectra convention)
     sp_map(fields: final_fields, struct_name: struct_name || :undefined)
@@ -442,6 +442,20 @@ defmodule Spectral.AbstractCode do
     sp_nonempty_improper_list(elements: convert_type(elem_ast), tail: convert_type(tail_ast))
   end
 
+  defp convert_named_type(:nonempty_maybe_improper_list, []) do
+    sp_nonempty_improper_list(
+      elements: sp_simple_type(type: :term),
+      tail: sp_simple_type(type: :term)
+    )
+  end
+
+  defp convert_named_type(:nonempty_maybe_improper_list, [elem_ast, tail_ast]) do
+    sp_nonempty_improper_list(
+      elements: convert_type(elem_ast),
+      tail: sp_union(types: [convert_type(tail_ast), sp_literal(value: [], binary_value: "[]")])
+    )
+  end
+
   # fun()  →  sp_function(args: any, return: term)
   defp convert_named_type(:fun, []) do
     sp_function(args: :any, return: sp_simple_type(type: :term))
@@ -529,72 +543,25 @@ defmodule Spectral.AbstractCode do
   # optional(key) => value  :  {{:optional, _, [key_ast]}, val_ast}
   # plain key => value      :  {key_atom, val_ast}
 
-  defp convert_map_field({{:required, _meta, [key_ast]}, val_ast}) do
-    case key_ast do
-      key when is_atom(key) ->
-        [
-          literal_map_field(
-            kind: :exact,
-            name: key,
-            binary_name: Atom.to_string(key),
-            val_type: convert_type(val_ast)
-          )
-        ]
+  defp convert_map_field({{:required, _meta, [key_ast]}, val_ast}),
+    do: map_field(:exact, key_ast, val_ast)
 
-      _ ->
-        [
-          typed_map_field(
-            kind: :exact,
-            key_type: convert_type(key_ast),
-            val_type: convert_type(val_ast)
-          )
-        ]
+  defp convert_map_field({{:optional, _meta, [key_ast]}, val_ast}),
+    do: map_field(:assoc, key_ast, val_ast)
+
+  # Plain key => val_type (no required/optional wrapper) is exact in Erlang abstract format
+  defp convert_map_field({key_ast, val_ast}), do: map_field(:exact, key_ast, val_ast)
+
+  defp map_field(kind, key_ast, val_ast) do
+    val_type = convert_type(val_ast)
+
+    case convert_type(key_ast) do
+      sp_literal(value: name, binary_value: binary_name) when is_atom(name) or is_integer(name) ->
+        literal_map_field(kind: kind, name: name, binary_name: binary_name, val_type: val_type)
+
+      key_type ->
+        typed_map_field(kind: kind, key_type: key_type, val_type: val_type)
     end
-  end
-
-  defp convert_map_field({{:optional, _meta, [key_ast]}, val_ast}) do
-    case key_ast do
-      key when is_atom(key) ->
-        [
-          literal_map_field(
-            kind: :assoc,
-            name: key,
-            binary_name: Atom.to_string(key),
-            val_type: convert_type(val_ast)
-          )
-        ]
-
-      _ ->
-        [
-          typed_map_field(
-            kind: :assoc,
-            key_type: convert_type(key_ast),
-            val_type: convert_type(val_ast)
-          )
-        ]
-    end
-  end
-
-  defp convert_map_field({key, val_ast}) when is_atom(key) do
-    [
-      literal_map_field(
-        kind: :exact,
-        name: key,
-        binary_name: Atom.to_string(key),
-        val_type: convert_type(val_ast)
-      )
-    ]
-  end
-
-  # Plain key_type => val_type (no required/optional wrapper) is exact in Erlang abstract format
-  defp convert_map_field({key_ast, val_ast}) do
-    [
-      typed_map_field(
-        kind: :exact,
-        key_type: convert_type(key_ast),
-        val_type: convert_type(val_ast)
-      )
-    ]
   end
 
   defp extract_struct_name(map_fields) do
@@ -613,13 +580,28 @@ defmodule Spectral.AbstractCode do
     end
   end
 
-  # Substitute type variable references in AST before converting
+  # Substitute type variable references in AST before converting. A constraint can use other
+  # variables, so the replacement is substituted too, without the variable itself so that a
+  # cycle ends.
   defp substitute_vars({name, meta, nil}, constraint_map) when is_atom(name) do
     case Map.fetch(constraint_map, name) do
-      {:ok, replacement} -> replacement
+      {:ok, replacement} -> substitute_vars(replacement, Map.delete(constraint_map, name))
       :error -> {name, meta, nil}
     end
   end
+
+  # Annotated type (var :: type): the var is only a label
+  defp substitute_vars({:"::", meta, [label, type]}, constraint_map),
+    do: {:"::", meta, [label, substitute_vars(type, constraint_map)]}
+
+  defp substitute_vars({tag, meta, args}, constraint_map) when is_list(args),
+    do: {substitute_vars(tag, constraint_map), meta, substitute_vars(args, constraint_map)}
+
+  defp substitute_vars({left, right}, constraint_map),
+    do: {substitute_vars(left, constraint_map), substitute_vars(right, constraint_map)}
+
+  defp substitute_vars(list, constraint_map) when is_list(list),
+    do: Enum.map(list, &substitute_vars(&1, constraint_map))
 
   defp substitute_vars(other, _constraint_map), do: other
 end

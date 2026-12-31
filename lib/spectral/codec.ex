@@ -271,7 +271,8 @@ defmodule Spectral.Codec do
   Once implemented, the callback receives *every* type defined in the codec module, not
   only the ones the codec handles. Give it a catch-all clause returning `:continue` for
   the rest, exactly as with `encode/6` and `decode/6`, or schema generation for those
-  types raises a `FunctionClauseError`.
+  types raises a `FunctionClauseError`. Encoding and decoding a union with a `discriminator`
+  call it too.
 
   `caller_type_info` is the type info of the module driving the traversal.
   `target_type` is the type node; use `:spectra_type.parameters/1` to read

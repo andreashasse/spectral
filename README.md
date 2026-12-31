@@ -131,6 +131,9 @@ end
 |--------|----------|--------|
 | `pre_decoded` | `decode` | Input is already a parsed term — skips JSON decoding |
 | `pre_encoded` | `encode`, `schema` | Returns a map/list instead of `iodata()` — skips JSON encoding |
+| `nil_fields: :null \| :omit` | `encode` | Writes `nil` fields as `null` or leaves them out (see [Nil values](#nil-values)) |
+| `unknown_fields: :ignore \| :reject` | `decode`, `schema` | Ignores or rejects JSON keys that the type does not have (see [Extra fields](#extra-fields)) |
+| `float_decoding: :allow_integers \| :strict` | `decode` | Accepts (default) or rejects whole numbers such as `1` for `float()` in JSON. In a union, put `integer()` before `float()`, or `1` becomes `1.0` |
 
 ```elixir
 # Input already decoded by a web framework (e.g. Plug already ran Jason.decode!)
@@ -175,7 +178,7 @@ Bang functions (`encode!/3-5`, `decode!/3-5`) raise for any error, including dat
 
 Each `%Spectral.Error{}` has:
 - `location` — path to the failing value, e.g. `["user", "age"]`
-- `type` — `:type_mismatch`, `:missing_data`, `:no_match`, or `:not_matched_fields`
+- `type` — `:type_mismatch`, `:missing_data`, `:no_match`, `:not_matched_fields`, `:unknown_field`, or `:decode_error`
 - `context` — additional context, e.g. `%{type: ..., value: "not a number"}`
 - `message` — human-readable error message, e.g. `"type_mismatch at user.age"`. When spectra adds a hint in `context.message`, it is appended.
 
@@ -321,12 +324,27 @@ JSON. In practice you almost always want to **exclude association fields entirel
 
 ### Extra fields
 
-Extra JSON fields not present in the type specification are silently ignored, enabling forward compatibility:
+Extra JSON fields not present in the type specification are ignored by default:
 
 ```elixir
 json = ~s({"name":"Alice","age":30,"unknown_field":"ignored"})
 Spectral.decode(json, Person, :t, :json)
 # Returns: {:ok, %Person{name: "Alice", age: 30, address: nil}}
+```
+
+Pass `unknown_fields: :reject` to get an `:unknown_field` error instead. The same option on
+`Spectral.schema/4` writes `"additionalProperties": false`:
+
+```elixir
+{:error, [%Spectral.Error{type: :unknown_field, location: ["unknown_field"]}]} =
+  Spectral.decode(json, Person, :t, :json, unknown_fields: :reject)
+```
+
+To reject them everywhere, also in the OpenAPI spec:
+
+```elixir
+# config/config.exs
+config :spectra, :unknown_fields, :reject
 ```
 
 ### Unvalidated types
@@ -643,6 +661,8 @@ end
 - `type_parameters` — passed as `params` to codec callbacks (see [Custom Codecs](#custom-codecs))
 - `only` — list of field name atoms to include; all other fields are excluded from encode, decode, and schema generation (see [Field Filtering with `only`](#field-filtering-with-only))
 - `field_aliases` — map of field name atoms to JSON key binaries, e.g. `%{first_name: "firstName"}`; applied after `only` filtering (see [Field Aliases](#field-aliases))
+- `discriminator` — the JSON field that tells the members of a union apart (see [Discriminated Unions](#discriminated-unions))
+- `component_name` — name of the type in OpenAPI `components/schemas` and JSON Schema `$defs`. A `t/0` type gets the last part of its module name, so `MyApp.User.t()` and `MyApp.Admin.User.t()` both become `User`, and building the OpenAPI spec raises. Set `component_name: "AdminUser"` on one of them.
 
 ```elixir
 defmodule Person do
@@ -714,6 +734,35 @@ defmodule MyModule do
 end
 ```
 
+### Discriminated Unions
+
+Set `discriminator` on a union type to choose the member from one JSON field. Encoding and
+decoding then report errors for that member only, and OpenAPI gets `oneOf` with a
+`discriminator`:
+
+```elixir
+defmodule Payments do
+  use Spectral
+
+  spectral discriminator: %{property: "type", source: :struct_name}
+  @type payment :: Payments.Card.t() | Payments.Invoice.t()
+end
+
+Spectral.encode(%Payments.Card{number: "42"}, Payments, :payment)
+# {"number":"42","type":"card"}
+```
+
+`source` decides where the tag comes from:
+
+| `source` | Tag | Members |
+|---|---|---|
+| `:field` | The value of the struct or map field that `property` names, such as `kind: :circle` | Each member has the field, with one atom as its type. For OpenAPI, each member must be a named type |
+| `:struct_name` | The last part of the module name in snake case (`Payments.CreditCard` → `"credit_card"`) | Structs without a field that `property` names |
+| `%{"card" => Payments.Card, "inv" => Payments.Invoice}` | The key in the map | As for `:struct_name`. Every member must be in the map |
+
+With `:struct_name` and a map, encoding adds the tag and decoding removes it. A type that a
+custom codec handles cannot be a member. An invalid union raises `ArgumentError` when it is used.
+
 ### Field Filtering with `only`
 
 The `only` key restricts which struct fields are included when encoding, decoding, and
@@ -757,7 +806,7 @@ Spectral.decode(~s({"id":1,"name":"Alice","email":"alice@example.com"}), User, :
 # password_hash gets its struct default (nil)
 ```
 
-Excluded fields present in the incoming JSON are silently ignored. Fields excluded by `only`
+Excluded fields present in the incoming JSON are ignored, or rejected with `unknown_fields: :reject`. Fields excluded by `only`
 are filled from the struct's default values on decode (see [Struct defaults](#struct-defaults)).
 
 `only` also works on union types such as `MyStruct | nil`, and propagates through type aliases (local or remote):

@@ -441,7 +441,7 @@ defmodule Spectral.OpenAPI do
   @spec endpoints_to_openapi(
           :spectra_openapi.openapi_metadata(),
           [:spectra_openapi.endpoint_spec()],
-          [Spectral.schema_option()]
+          [:spectra_openapi.openapi_option()]
         ) :: {:ok, iodata() | dynamic()} | {:error, [Spectral.Error.t()]}
   def endpoints_to_openapi(metadata, endpoints, opts) when is_list(opts) do
     :spectra_openapi.endpoints_to_openapi(metadata, endpoints, opts)
@@ -477,7 +477,7 @@ defmodule Spectral.OpenAPI do
           :spectra_openapi.openapi_metadata(),
           [:spectra_openapi.endpoint_spec()],
           [:spectra_openapi.webhook_spec()],
-          [Spectral.schema_option()]
+          [:spectra_openapi.openapi_option()]
         ) :: {:ok, iodata() | dynamic()} | {:error, [Spectral.Error.t()]}
   def to_openapi(metadata, endpoints, webhooks, opts) when is_list(opts) do
     :spectra_openapi.to_openapi(metadata, endpoints, webhooks, opts)

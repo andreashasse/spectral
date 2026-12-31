@@ -56,8 +56,19 @@ defmodule Spectral do
   - `:pre_decoded` - Accept an already-decoded JSON term as input, skipping the JSON
     parsing step. Equivalent to `{:pre_decoded, true}`.
   - `{:pre_decoded, boolean()}` - Explicit boolean form; `false` gives the default behaviour.
+  - `{:unknown_fields, :ignore | :reject}` - For this call only, ignore JSON keys that the type
+    does not have, or return an `:unknown_field` error. The default follows
+    `config :spectra, :unknown_fields`, which is `:ignore` unless set.
+  - `{:float_decoding, :allow_integers | :strict}` - For this call only, accept whole numbers
+    such as `1` for `float()` in JSON, or reject them. In a union, put `integer()` before
+    `float()`, or `1` becomes `1.0`. The default follows
+    `config :spectra, :float_decoding`, which is `:allow_integers` unless set.
   """
-  @type decode_option :: :pre_decoded | {:pre_decoded, boolean()}
+  @type decode_option ::
+          :pre_decoded
+          | {:pre_decoded, boolean()}
+          | {:unknown_fields, :ignore | :reject}
+          | {:float_decoding, :allow_integers | :strict}
 
   @typedoc """
   Options for `schema/4`.
@@ -65,8 +76,11 @@ defmodule Spectral do
   - `:pre_encoded` - Skip the final JSON serialization step and return a map instead of
     iodata. Equivalent to `{:pre_encoded, true}`.
   - `{:pre_encoded, boolean()}` - Explicit boolean form; `false` gives the default behaviour.
+  - `{:unknown_fields, :ignore | :reject}` - For this call only. `:reject` writes
+    `"additionalProperties": false` for structs and maps with fixed keys.
   """
-  @type schema_option :: :pre_encoded | {:pre_encoded, boolean()}
+  @type schema_option ::
+          :pre_encoded | {:pre_encoded, boolean()} | {:unknown_fields, :ignore | :reject}
 
   @doc """
   Adds documentation metadata for a type.
@@ -100,6 +114,11 @@ defmodule Spectral do
   - `field_aliases` - Map of field name atoms (or integers for integer map keys) to JSON
     key binaries, e.g. `%{first_name: "firstName"}`. Applies to struct fields and map
     literal keys. Applied after `only` filtering.
+  - `discriminator` - `%{property: "type", source: source}` on a union type. The JSON field
+    `property` tells which member to encode or decode. `source` is `:field`, `:struct_name`,
+    or a map from tag to struct module. See the README.
+  - `component_name` - Name of the type in OpenAPI `components/schemas` and JSON Schema
+    `$defs`, for when two types get the same default name.
 
   ## Fields — before a `@spec`
 
@@ -313,46 +332,36 @@ defmodule Spectral do
         acc,
         name,
         arity,
-        apply_type_doc(tagged, type_doc_map, name, arity)
+        apply_type_doc(tagged, type_doc_map, name, arity, env.module)
       )
     end)
   end
 
-  defp apply_type_doc(tagged, type_doc_map, name, arity) do
+  defp apply_type_doc(tagged, type_doc_map, name, arity, module) do
     case Map.fetch(type_doc_map, {name, arity}) do
       {:ok, doc} ->
-        {type_params, doc1} = Map.pop(doc, :type_parameters)
-        {only, doc2} = Map.pop(doc1, :only)
-        {field_aliases_raw, doc_clean} = Map.pop(doc2, :field_aliases)
-
-        tagged
-        |> then(fn t ->
-          if only != nil,
-            do: :spectra_abstract_code.apply_only(t, validate_only(only)),
-            else: t
-        end)
-        |> then(fn t ->
-          if field_aliases_raw != nil,
-            do:
-              :spectra_abstract_code.apply_field_aliases(
-                t,
-                validate_field_aliases(field_aliases_raw)
-              ),
-            else: t
-        end)
-        |> :spectra_type.add_doc_to_type(doc_clean)
-        |> then(fn t ->
-          if type_params != nil do
-            meta = :spectra_type.get_meta(t)
-            :spectra_type.set_meta(t, Map.put(meta, :parameters, type_params))
-          else
-            t
-          end
+        name_invalid_field("type #{name}/#{arity} in #{inspect(module)}", fn ->
+          :spectra_abstract_code.attach_type_doc(tagged, doc)
         end)
 
       :error ->
         tagged
     end
+  end
+
+  defp name_invalid_field(owner, fun) do
+    fun.()
+  rescue
+    error in ErlangError ->
+      case error.original do
+        {:invalid_spectra_field, key, value} ->
+          reraise ArgumentError,
+                  "invalid spectral #{inspect(key)} for #{owner}: #{inspect(value)}",
+                  __STACKTRACE__
+
+        _other ->
+          reraise error, __STACKTRACE__
+      end
   end
 
   # spec_attrs are ordered last-to-first per clause, so prepend each new clause to reconstruct
@@ -372,7 +381,11 @@ defmodule Spectral do
       final_func_specs =
         case Map.fetch(function_doc_map, {name, arity}) do
           {:ok, raw_doc} ->
-            normalized_doc = :spectra_type.normalize_function_doc(raw_doc)
+            normalized_doc =
+              name_invalid_field("function #{name}/#{arity} in #{inspect(env.module)}", fn ->
+                :spectra_type.normalize_function_doc(raw_doc)
+              end)
+
             Enum.map(func_specs, fn spec -> __set_function_spec_doc__(spec, normalized_doc) end)
 
           :error ->
@@ -381,35 +394,6 @@ defmodule Spectral do
 
       :spectra_type_info.add_function(acc, name, arity, final_func_specs)
     end)
-  end
-
-  defp validate_only(only) when is_list(only) do
-    if Enum.all?(only, &is_atom/1) do
-      only
-    else
-      raise ArgumentError, "spectral :only must be a list of atoms, got: #{inspect(only)}"
-    end
-  end
-
-  defp validate_only(only) do
-    raise ArgumentError, "spectral :only must be a list of atoms, got: #{inspect(only)}"
-  end
-
-  defp validate_field_aliases(aliases) when is_map(aliases) do
-    Enum.each(aliases, fn
-      {k, v} when (is_atom(k) or is_integer(k)) and is_binary(v) ->
-        :ok
-
-      {k, v} ->
-        raise ArgumentError,
-              "spectral :field_aliases keys must be atoms or integers and values must be binaries, got: #{inspect({k, v})}"
-    end)
-
-    aliases
-  end
-
-  defp validate_field_aliases(other) do
-    raise ArgumentError, "spectral :field_aliases must be a map, got: #{inspect(other)}"
   end
 
   @doc false
@@ -497,6 +481,7 @@ defmodule Spectral do
   - `format` - Format to decode from (default: `:json`)
   - `opts` - Options list (default: `[]`). Supported options:
     - `:pre_decoded` - Accept an already-decoded JSON term as input, skipping JSON parsing.
+    - `:unknown_fields` and `:float_decoding` - See `t:decode_option/0`.
 
   ## Returns
 
@@ -571,6 +556,7 @@ defmodule Spectral do
   - `format` - Schema format (default: `:json_schema`)
   - `opts` - Options list. Supported options:
     - `:pre_encoded` - Return a map instead of iodata, skipping JSON encoding.
+    - `:unknown_fields` - See `t:schema_option/0`.
 
   ## Returns
 
@@ -650,6 +636,7 @@ defmodule Spectral do
   - `format` - Format to decode from (default: `:json`)
   - `opts` - Options list (default: `[]`). Supported options:
     - `:pre_decoded` - Accept an already-decoded JSON term as input, skipping JSON parsing.
+    - `:unknown_fields` and `:float_decoding` - See `t:decode_option/0`.
 
   ## Returns
 

@@ -13,7 +13,7 @@ defmodule SpectralCodecErlangStyleTest do
   end
 
   test "decode errors from erlang-style codec are converted to %Spectral.Error{}" do
-    {:error, [error]} = Spectral.decode(123, ErlangStyleCodec, :t)
+    {:error, [error]} = Spectral.decode("123", ErlangStyleCodec, :t)
     assert %Spectral.Error{type: :type_mismatch} = error
   end
 end

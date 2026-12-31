@@ -20,7 +20,7 @@ defmodule Spectral.Error do
   ## Fields
 
   - `:location` - Path to where the error occurred (list of strings or atoms)
-  - `:type` - Type of error (`:decode_error`, `:type_mismatch`, `:no_match`, `:missing_data`, `:not_matched_fields`)
+  - `:type` - Type of error (`:decode_error`, `:type_mismatch`, `:no_match`, `:missing_data`, `:not_matched_fields`, `:unknown_field`)
   - `:context` - Additional context information about the error (runtime-determined type)
   - `:message` - Human-readable error message (auto-generated for exceptions)
 
@@ -60,10 +60,15 @@ defmodule Spectral.Error do
   )
 
   @type error_type ::
-          :decode_error | :type_mismatch | :no_match | :missing_data | :not_matched_fields
+          :decode_error
+          | :type_mismatch
+          | :no_match
+          | :missing_data
+          | :not_matched_fields
+          | :unknown_field
 
   @type t :: %__MODULE__{
-          location: [String.t() | atom()],
+          location: [String.t() | atom() | integer()],
           type: error_type(),
           context: dynamic(),
           message: String.t() | nil

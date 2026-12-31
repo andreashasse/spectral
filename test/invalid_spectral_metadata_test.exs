@@ -80,4 +80,39 @@ defmodule InvalidSpectralMetadataTest do
 
     assert [{TestValidMap, _bytecode}] = result
   end
+
+  for {label, metadata, message} <- [
+        {"unknown field", "foo: 1", ~r/invalid spectral :foo for type t\/0 in BadMeta: 1/},
+        {"component name", ~s(component_name: "a b"), ~r/invalid spectral :component_name/},
+        {"discriminator on a non-union", ~s(discriminator: %{property: "a", source: :field}),
+         ~r/invalid spectral :discriminator/},
+        {"only", ~s(only: ["name"]), ~r/invalid spectral :only/}
+      ] do
+    test "spectral with an invalid #{label} raises an ArgumentError that names the type" do
+      assert_raise ArgumentError, unquote(Macro.escape(message)), fn ->
+        Code.compile_string("""
+        defmodule BadMeta do
+          use Spectral
+
+          spectral #{unquote(metadata)}
+          @type t :: atom()
+        end
+        """)
+      end
+    end
+  end
+
+  test "spectral with an invalid field before a @spec names the function" do
+    assert_raise ArgumentError, ~r/invalid spectral :foo for function f\/0 in BadSpecMeta/, fn ->
+      Code.compile_string("""
+      defmodule BadSpecMeta do
+        use Spectral
+
+        spectral foo: 1
+        @spec f() :: atom()
+        def f, do: :ok
+      end
+      """)
+    end
+  end
 end
