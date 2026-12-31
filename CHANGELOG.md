@@ -18,6 +18,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Breaking**: The JSON Schema of a struct or a map with fixed keys has `"additionalProperties": false` only with `unknown_fields: :reject`.
 - **Breaking**: `Spectral.encode/5` and `Spectral.decode/5` on a type that a codec handles now encode to and decode from JSON text, as for other types. Before, they returned the codec output and gave the codec the raw input. Use `:pre_encoded` and `:pre_decoded` for the old behavior.
 - **Breaking**: `nil` in codec output and `term()` values encodes as `null`, not `"nil"`.
+- **Breaking**: With `:pre_encoded`, `nil` for an `atom()` type encodes as `"nil"`, as in JSON text. Before, it was `nil`. To get `null`, put `nil` first in the type: `nil | atom()`.
 - **Breaking**: Decoding JSON for `float()` accepts whole numbers such as `1` and gives `1.0`. `float() | integer()` now decodes `1` as `1.0`, so put `integer()` first, or set `config :spectra, :float_decoding, :strict` for the old behavior.
 - **Breaking**: The literal types `true` and `false` encode as JSON booleans, not strings. Decoding rejects the strings `"true"` and `"false"` that older versions wrote.
 - **Breaking**: OpenAPI generation raises `ArgumentError` when two different types get the same component name, or when two endpoints have the same path and method. Before, one of them was dropped.
