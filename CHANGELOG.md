@@ -21,6 +21,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Breaking**: With `:pre_encoded`, `nil` for an `atom()` type encodes as `"nil"`, as in JSON text. Before, it was `nil`. To get `null`, put `nil` first in the type: `nil | atom()`.
 - **Breaking**: Decoding JSON for `float()` accepts whole numbers such as `1` and gives `1.0`. `float() | integer()` now decodes `1` as `1.0`, so put `integer()` first, or set `config :spectra, :float_decoding, :strict` for the old behavior.
 - **Breaking**: The literal types `true` and `false` encode as JSON booleans, not strings. Decoding rejects the strings `"true"` and `"false"` that older versions wrote.
+- **Breaking**: The JSON strings `"nil"` and `"1"` no longer decode as the literals `nil` and `1`. With `nil | String.t()`, `"nil"` stays a string. `null` still decodes as `nil`.
+- **Breaking**: A `nil` map key that the type names, as in `%{optional(nil | :a) => integer()}`, encodes as `"nil"`, not `"null"`. Before, decoding dropped the entry.
 - **Breaking**: OpenAPI generation raises `ArgumentError` when two different types get the same component name, or when two endpoints have the same path and method. Before, one of them was dropped.
 - **Breaking**: `nil` for `only` or `field_aliases` raises, and `type_parameters: nil` reaches the codec as `nil`. Before, `nil` meant not set.
 - With `:binary_string` and `:string`, `min_length`, `max_length` and `pattern` are now checked for `binary()` types too. Before, only `String.t()` types were checked.
