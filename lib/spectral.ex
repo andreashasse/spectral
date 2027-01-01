@@ -228,6 +228,7 @@ defmodule Spectral do
     type_info =
       :spectra_type_info.new(env.module, implements_codec)
       |> add_types(types_with_lines, type_doc_map, env)
+      |> :spectra_abstract_code.precompute_missing_info()
       |> add_functions(specs_with_lines, function_doc_map, env)
 
     escaped_type_info = Macro.escape(type_info)

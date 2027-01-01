@@ -33,7 +33,7 @@ defmodule Spectral.MixProject do
     [
       {:spectra,
        github: "andreashasse/spectra",
-       ref: "454e246137cd587bc51152c91088bdf5d7c5fac3",
+       ref: "abc32a2beb6cf94ed6e93ce938e18e259b66bc35",
        override: true},
       {:stream_data, "~> 1.1", only: :test},
       {:cover_diff, "~> 0.1.0", only: :test, runtime: false},
