@@ -54,6 +54,9 @@ defmodule Spectral.Error do
   # Import Erlang record definition from spectra
   require Record
 
+  # Mix does not see a change in a header of a dependency without this.
+  @external_resource Application.app_dir(:spectra, "include/spectra.hrl")
+
   Record.defrecordp(
     :sp_error,
     Record.extract(:sp_error, from_lib: "spectra/include/spectra.hrl")

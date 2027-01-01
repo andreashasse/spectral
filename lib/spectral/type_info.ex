@@ -1,6 +1,9 @@
 defmodule Spectral.TypeInfo do
   require Record
 
+  # Mix does not see a change in a header of a dependency without this.
+  @external_resource Application.app_dir(:spectra, "include/spectra_internal.hrl")
+
   Record.defrecord(
     :sp_function_spec,
     Record.extract(:sp_function_spec, from_lib: "spectra/include/spectra_internal.hrl")
