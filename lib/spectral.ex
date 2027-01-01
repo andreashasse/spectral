@@ -60,7 +60,7 @@ defmodule Spectral do
     does not have, or return an `:unknown_field` error. The default follows
     `config :spectra, :unknown_fields`, which is `:ignore` unless set.
   - `{:float_decoding, :allow_integers | :strict}` - For this call only, accept whole numbers
-    such as `1` for `float()` in JSON, or reject them. In a union, put `integer()` before
+    such as `1` for `float()`, or reject them. In a union, put `integer()` before
     `float()`, or `1` becomes `1.0`. The default follows
     `config :spectra, :float_decoding`, which is `:allow_integers` unless set.
   """
@@ -114,6 +114,8 @@ defmodule Spectral do
   - `field_aliases` - Map of field name atoms (or integers for integer map keys) to JSON
     key binaries, e.g. `%{first_name: "firstName"}`. Applies to struct fields and map
     literal keys. Applied after `only` filtering.
+  - `field_case` - `:camel` writes `user_id` as `"userId"`. `:none` keeps the name, also
+    with `config :spectra, :field_case, :camel`. `field_aliases` wins over it.
   - `discriminator` - `%{property: "type", source: source}` on a union type. The JSON field
     `property` tells which member to encode or decode. `source` is `:field`, `:struct_name`,
     or a map from tag to struct module. See the README.
@@ -713,6 +715,13 @@ defmodule Spectral do
       {:type_not_supported, type_info} ->
         raise ArgumentError,
               "type not supported: #{inspect(type_info)} (#{operation})"
+
+      {:invalid_spectra_field, key, value} ->
+        owner = if is_atom(module), do: " in #{inspect(module)}", else: ""
+
+        raise ArgumentError,
+              "invalid spectral #{inspect(key)} for #{inspect(type_ref)}#{owner}: " <>
+                "#{inspect(value)} (#{operation})"
 
       {:invalid_example, type, example, _errors} ->
         raise ArgumentError,

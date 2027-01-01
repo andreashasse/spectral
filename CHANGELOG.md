@@ -12,6 +12,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `spectral(component_name: "AdminUser")` sets the name of a type in OpenAPI `components/schemas` and JSON Schema `$defs`.
 - `Spectral.decode/5` and `Spectral.schema/4` accept `unknown_fields: :ignore | :reject`. With `:reject`, an unknown JSON key gives an `:unknown_field` error and the schema has `"additionalProperties": false`. `config :spectra, :unknown_fields` sets the default.
 - `Spectral.decode/5` accepts `float_decoding: :allow_integers | :strict`.
+- `spectral(field_case: :camel)` converts the field names of a type to camelCase, such as `user_id` to `"userId"`. `config :spectra, :field_case, :camel` does so for all types.
 - `nonempty_maybe_improper_list/0,2` is recognized.
 
 ### Changed
@@ -19,7 +20,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Breaking**: `Spectral.encode/5` and `Spectral.decode/5` on a type that a codec handles now encode to and decode from JSON text, as for other types. Before, they returned the codec output and gave the codec the raw input. Use `:pre_encoded` and `:pre_decoded` for the old behavior.
 - **Breaking**: `nil` in codec output and `term()` values encodes as `null`, not `"nil"`.
 - **Breaking**: With `:pre_encoded`, `nil` for an `atom()` type encodes as `"nil"`, as in JSON text. Before, it was `nil`. To get `null`, put `nil` first in the type: `nil | atom()`.
-- **Breaking**: Decoding JSON for `float()` accepts whole numbers such as `1` and gives `1.0`. `float() | integer()` now decodes `1` as `1.0`, so put `integer()` first, or set `config :spectra, :float_decoding, :strict` for the old behavior.
+- **Breaking**: Decoding `float()` accepts whole numbers such as `1` and gives `1.0`, in all formats. `float() | integer()` now decodes `1` as `1.0`, so put `integer()` first, or set `config :spectra, :float_decoding, :strict` for the old behavior.
 - **Breaking**: The literal types `true` and `false` encode as JSON booleans, not strings. Decoding rejects the strings `"true"` and `"false"` that older versions wrote.
 - **Breaking**: The JSON strings `"nil"` and `"1"` no longer decode as the literals `nil` and `1`. With `nil | String.t()`, `"nil"` stays a string. `null` still decodes as `nil`.
 - **Breaking**: A `nil` map key that the type names, as in `%{optional(nil | :a) => integer()}`, encodes as `"nil"`, not `"null"`. Before, decoding dropped the entry.
@@ -29,6 +30,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - An invalid `spectral` field raises an `ArgumentError` that names the module and the type or function.
 
 ### Fixed
+- With `:binary_string` and `:string`, `float()` and `number()` accept an exponent without a decimal point, such as `"1e3"`.
 - JSON Schema and OpenAPI generation supports recursive types.
 - A type that uses an Erlang module, such as `:calendar.date()`, or a keyword list with two or more keys, such as `[a: integer(), b: atom()]`, no longer stops compilation.
 - A type name that starts with an alias or `__MODULE__`, such as `Pay.Card.t()` after `alias My.Pay`, refers to the right module.

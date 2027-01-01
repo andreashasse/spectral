@@ -133,7 +133,7 @@ end
 | `pre_encoded` | `encode`, `schema` | Returns a map/list instead of `iodata()` — skips JSON encoding |
 | `nil_fields: :null \| :omit` | `encode` | Writes `nil` fields as `null` or leaves them out (see [Nil values](#nil-values)) |
 | `unknown_fields: :ignore \| :reject` | `decode`, `schema` | Ignores or rejects JSON keys that the type does not have (see [Extra fields](#extra-fields)) |
-| `float_decoding: :allow_integers \| :strict` | `decode` | Accepts (default) or rejects whole numbers such as `1` for `float()` in JSON. In a union, put `integer()` before `float()`, or `1` becomes `1.0` |
+| `float_decoding: :allow_integers \| :strict` | `decode` | Accepts (default) or rejects whole numbers such as `1` for `float()`. In a union, put `integer()` before `float()`, or `1` becomes `1.0` |
 
 ```elixir
 # Input already decoded by a web framework (e.g. Plug already ran Jason.decode!)
@@ -667,6 +667,7 @@ end
 - `type_parameters` — passed as `params` to codec callbacks (see [Custom Codecs](#custom-codecs))
 - `only` — list of field name atoms to include; all other fields are excluded from encode, decode, and schema generation (see [Field Filtering with `only`](#field-filtering-with-only))
 - `field_aliases` — map of field name atoms to JSON key binaries, e.g. `%{first_name: "firstName"}`; applied after `only` filtering (see [Field Aliases](#field-aliases))
+- `field_case` — `:camel` converts all field names to camelCase (see [camelCase Field Names](#camelcase-field-names))
 - `discriminator` — the JSON field that tells the members of a union apart (see [Discriminated Unions](#discriminated-unions))
 - `component_name` — name of the type in OpenAPI `components/schemas` and JSON Schema `$defs`. A `t/0` type gets the last part of its module name, so `MyApp.User.t()` and `MyApp.Admin.User.t()` both become `User`, and building the OpenAPI spec raises. Set `component_name: "AdminUser"` on one of them.
 
@@ -762,7 +763,7 @@ Spectral.encode(%Payments.Card{number: "42"}, Payments, :payment)
 
 | `source` | Tag | Members |
 |---|---|---|
-| `:field` | The value of the struct or map field that `property` names, such as `kind: :circle` | Each member has the field, with one atom as its type. For OpenAPI, each member must be a named type |
+| `:field` | The value of the struct or map field that `property` names, such as `kind: :circle` | Each member has the field, with one atom as its type. `property` is the JSON name, so with `field_case: :camel` the field `kind_of` is `"kindOf"`. For OpenAPI, each member must be a named type |
 | `:struct_name` | The last part of the module name in snake case (`Payments.CreditCard` → `"credit_card"`) | Structs without a field that `property` names |
 | `%{"card" => Payments.Card, "inv" => Payments.Invoice}` | The key in the map | As for `:struct_name`. Every member must be in the map |
 
@@ -919,7 +920,7 @@ registered automatically — see [Built-in Codecs](#built-in-codecs).
 
 ### Field Aliases
 
-The `field_aliases` key maps Erlang/Elixir field name atoms to custom JSON key binaries. This lets you expose camelCase (or any other naming convention) in your API while keeping snake_case internally.
+The `field_aliases` key maps Erlang/Elixir field name atoms to custom JSON key binaries. To convert all fields to camelCase, use [`field_case`](#camelcase-field-names).
 
 ```elixir
 defmodule User do
@@ -958,6 +959,36 @@ spectral only: [:first_name, :last_name], field_aliases: %{first_name: "firstNam
 spectral field_aliases: %{first_name: "firstName"}
 @type camel_t :: OtherModule.t()  # alias applied when the reference is resolved
 ```
+
+### camelCase Field Names
+
+`field_case: :camel` converts the field names of a type in JSON, JSON Schema and OpenAPI:
+
+```elixir
+defmodule Account do
+  use Spectral
+  defstruct [:user_id, :display_name]
+
+  spectral field_case: :camel
+  @type t :: %Account{user_id: integer(), display_name: String.t() | nil}
+end
+
+Spectral.encode(%Account{user_id: 1, display_name: "Al"}, Account, :t)
+# {"displayName":"Al","userId":1}
+```
+
+It also applies to maps written inside the type. Types that the type refers to by name, such as
+`Address.t()`, keep their own setting. `field_aliases` wins for the fields it lists.
+
+To use camelCase for every type, including types from dependencies:
+
+```elixir
+# config/config.exs
+config :spectra, :field_case, :camel
+```
+
+`spectral field_case: :none` keeps the original names of one type. If two fields get the same
+JSON name, `ArgumentError` is raised.
 
 ### Documenting Functions (Endpoint Metadata)
 
