@@ -21,7 +21,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Breaking**: `nil` in codec output and `term()` values encodes as `null`, not `"nil"`.
 - **Breaking**: With `:pre_encoded`, `nil` for an `atom()` type encodes as `"nil"`, as in JSON text. Before, it was `nil`. To get `null`, put `nil` first in the type: `nil | atom()`.
 - **Breaking**: Decoding `float()` accepts whole numbers such as `1` and gives `1.0`, in all formats. `float() | integer()` now decodes `1` as `1.0`, so put `integer()` first, or set `config :spectra, :float_decoding, :strict` for the old behavior.
-- **Breaking**: The literal types `true` and `false` encode as JSON booleans, not strings. Decoding rejects the strings `"true"` and `"false"` that older versions wrote. If such JSON is stored, see [Stored literal booleans](README.md#stored-literal-booleans).
+- **Breaking**: The literal types `true` and `false` encode as JSON booleans, not strings. Decoding rejects the strings `"true"` and `"false"` that older versions wrote. To read such JSON, see [Literal booleans from older versions](README.md#literal-booleans-from-older-versions).
 - **Breaking**: The JSON strings `"nil"` and `"1"` no longer decode as the literals `nil` and `1`. With `nil | String.t()`, `"nil"` stays a string. `null` still decodes as `nil`.
 - **Breaking**: A `nil` map key that the type names, as in `%{optional(nil | :a) => integer()}`, encodes as `"nil"`, not `"null"`. Before, decoding dropped the entry.
 - **Breaking**: OpenAPI generation raises `ArgumentError` when two different types get the same component name, or when two endpoints have the same path and method. Before, one of them was dropped.

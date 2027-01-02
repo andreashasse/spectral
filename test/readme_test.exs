@@ -13,7 +13,7 @@ defmodule ReadmeTest do
     module
   end
 
-  test "the Yes codec reads both forms of a stored true and writes a boolean", %{yes: yes} do
+  test "the Yes codec reads both forms of true and writes a boolean", %{yes: yes} do
     [{consent, _beam}] =
       Code.compile_string("""
       defmodule ReadmeTest.Consent do

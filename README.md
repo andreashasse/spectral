@@ -770,10 +770,10 @@ Spectral.encode(%Payments.Card{number: "42"}, Payments, :payment)
 With `:struct_name` and a map, encoding adds the tag and decoding removes it. A type that a
 custom codec handles cannot be a member. An invalid union raises `ArgumentError` when it is used.
 
-### Stored literal booleans
+### Literal booleans from older versions
 
 Spectral 0.17 and earlier wrote a literal type such as `true | nil` as the string `"true"`. To
-read stored JSON that has such strings, give the literal a codec that reads both forms:
+accept such strings in JSON, give the literal a codec that reads both forms:
 
 ```elixir
 defmodule Yes do
@@ -799,7 +799,7 @@ end
 ```
 
 Use `Yes.t() | nil` in place of `true | nil`. Spectral 0.17 reads both forms, so old and new code
-can run at the same time. Convert the stored values, then remove the codec.
+can run at the same time. Remove the codec when no JSON that you read has the strings.
 
 ### Field Filtering with `only`
 
