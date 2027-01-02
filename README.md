@@ -770,6 +770,37 @@ Spectral.encode(%Payments.Card{number: "42"}, Payments, :payment)
 With `:struct_name` and a map, encoding adds the tag and decoding removes it. A type that a
 custom codec handles cannot be a member. An invalid union raises `ArgumentError` when it is used.
 
+### Stored literal booleans
+
+Spectral 0.17 and earlier wrote a literal type such as `true | nil` as the string `"true"`. To
+read stored JSON that has such strings, give the literal a codec that reads both forms:
+
+```elixir
+defmodule Yes do
+  use Spectral.Codec
+  use Spectral
+
+  @type t :: true
+
+  @impl true
+  def encode(_format, _type_info, {:type, :t, 0}, _type, true, _config), do: {:ok, true}
+  def encode(_format, _type_info, _ref, _type, _data, _config), do: :continue
+
+  @impl true
+  def decode(_format, _type_info, {:type, :t, 0}, _type, value, _config)
+      when value in [true, "true"],
+      do: {:ok, true}
+
+  def decode(_format, _type_info, _ref, _type, _input, _config), do: :continue
+
+  @impl true
+  def schema(_format, _type_info, {:type, :t, 0}, _type, _config), do: %{enum: [true]}
+end
+```
+
+Use `Yes.t() | nil` in place of `true | nil`. Spectral 0.17 reads both forms, so old and new code
+can run at the same time. Convert the stored values, then remove the codec.
+
 ### Field Filtering with `only`
 
 The `only` key restricts which struct fields are included when encoding, decoding, and

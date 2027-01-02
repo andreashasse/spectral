@@ -2,11 +2,37 @@ defmodule ReadmeTest do
   use ExUnit.Case, async: true
 
   setup_all do
-    [_before, code] = File.read!("README.md") |> String.split("defmodule MyIds do", parts: 2)
+    %{codec: compile("MyIds"), yes: compile("Yes")}
+  end
+
+  defp compile(name) do
+    [_before, code] = File.read!("README.md") |> String.split("defmodule #{name} do", parts: 2)
     [body | _after] = String.split(code, "\n```", parts: 2)
 
-    [{module, _beam}] = Code.compile_string("defmodule ReadmeTest.MyIds do" <> body)
-    %{codec: module}
+    [{module, _beam}] = Code.compile_string("defmodule ReadmeTest.#{name} do" <> body)
+    module
+  end
+
+  test "the Yes codec reads both forms of a stored true and writes a boolean", %{yes: yes} do
+    [{consent, _beam}] =
+      Code.compile_string("""
+      defmodule ReadmeTest.Consent do
+        use Spectral
+        @type t :: %{accepted: ReadmeTest.Yes.t() | nil}
+      end
+      """)
+
+    for json <- [~s({"accepted":true}), ~s({"accepted":"true"})] do
+      assert {:ok, %{accepted: true}} == Spectral.decode(json, consent, :t)
+    end
+
+    assert {:ok, %{accepted: nil}} == Spectral.decode("{}", consent, :t)
+    assert {:error, _} = Spectral.decode(~s({"accepted":"false"}), consent, :t)
+
+    assert ~s({"accepted":true}) ==
+             %{accepted: true} |> Spectral.encode!(consent, :t) |> IO.iodata_to_binary()
+
+    assert %{enum: [true]} = Spectral.schema(yes, :t, :json_schema, [:pre_encoded])
   end
 
   test "the MyIds codec works in a field of a type in another module" do
