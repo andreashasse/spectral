@@ -772,34 +772,33 @@ custom codec handles cannot be a member. An invalid union raises `ArgumentError`
 
 ### Literal booleans from older versions
 
-Spectral 0.17 and earlier wrote a literal type such as `true | nil` as the string `"true"`. To
-accept such strings in JSON, give the literal a codec that reads both forms:
+Spectral 0.17 and earlier wrote the literal types `true` and `false` as the strings `"true"` and
+`"false"`. To accept such strings in JSON, give the literals a codec that reads both forms:
 
 ```elixir
-defmodule Yes do
+defmodule QuotedBoolean do
   use Spectral.Codec
   use Spectral
 
-  @type t :: true
+  @type yes :: true
+  @type no :: false
 
   @impl true
-  def encode(_format, _type_info, {:type, :t, 0}, _type, true, _config), do: {:ok, true}
   def encode(_format, _type_info, _ref, _type, _data, _config), do: :continue
 
   @impl true
-  def decode(_format, _type_info, {:type, :t, 0}, _type, value, _config)
-      when value in [true, "true"],
-      do: {:ok, true}
-
+  def decode(:json, _type_info, {:type, :yes, 0}, _type, "true", _config), do: {:ok, true}
+  def decode(:json, _type_info, {:type, :no, 0}, _type, "false", _config), do: {:ok, false}
   def decode(_format, _type_info, _ref, _type, _input, _config), do: :continue
 
   @impl true
-  def schema(_format, _type_info, {:type, :t, 0}, _type, _config), do: %{enum: [true]}
+  def schema(_format, _type_info, _ref, _type, _config), do: :continue
 end
 ```
 
-Use `Yes.t() | nil` in place of `true | nil`. Spectral 0.17 reads both forms, so old and new code
-can run at the same time. Remove the codec when no JSON that you read has the strings.
+Use `QuotedBoolean.yes()` in place of `true`, and `QuotedBoolean.no()` in place of `false`.
+Spectral 0.17 reads both forms, so old and new code can run at the same time. Remove the codec
+when no JSON that you read has the strings.
 
 ### Field Filtering with `only`
 
