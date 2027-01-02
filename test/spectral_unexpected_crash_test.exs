@@ -34,7 +34,7 @@ defmodule SpectralUnexpectedCrashTest do
   test "decode reraises an unexpected crash unchanged, not as a FunctionClauseError" do
     error =
       assert_raise KeyError, fn ->
-        Spectral.decode("data", CrashingCodec, :t)
+        Spectral.decode(~s("data"), CrashingCodec, :t)
       end
 
     assert %KeyError{key: :missing_key} = error

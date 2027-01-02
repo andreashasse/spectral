@@ -90,4 +90,29 @@ defmodule SpectralStringConstraintsTest do
                ])
     end
   end
+
+  defmodule Lengths do
+    @moduledoc false
+    use Spectral
+
+    spectral(type_parameters: %{min_length: 2, max_length: 2})
+    @type text :: String.t()
+
+    spectral(type_parameters: %{min_length: 2, max_length: 2})
+    @type raw :: binary()
+  end
+
+  test "lengths count code points, not visible characters" do
+    # One visible character of two code points: "e" and a combining accent
+    accented = "e\u0301"
+    family = "\u{1F468}\u200D\u{1F469}"
+
+    for type <- [:text, :raw] do
+      assert {:ok, accented} ==
+               Spectral.decode(accented, Lengths, type, :json, [:pre_decoded])
+
+      assert {:error, [%Spectral.Error{type: :type_mismatch}]} =
+               Spectral.encode(family, Lengths, type)
+    end
+  end
 end

@@ -7,6 +7,40 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- `spectral(discriminator: %{property: "type", source: source})` on a union type chooses the member from one JSON field, and OpenAPI gets `oneOf` with a `discriminator`. `source` is `:field`, `:struct_name`, or a map from tag to struct module.
+- `spectral(component_name: "AdminUser")` sets the name of a type in OpenAPI `components/schemas` and JSON Schema `$defs`.
+- `Spectral.decode/5` and `Spectral.schema/4` accept `unknown_fields: :ignore | :reject`. With `:reject`, an unknown JSON key gives an `:unknown_field` error and the schema has `"additionalProperties": false`. `config :spectra, :unknown_fields` sets the default.
+- `Spectral.decode/5` accepts `float_decoding: :allow_integers | :strict`.
+- `spectral(field_case: :camel)` converts the field names of a type to camelCase, such as `user_id` to `"userId"`. `config :spectra, :field_case, :camel` does so for all types.
+- `nonempty_maybe_improper_list/0,2` is recognized.
+
+### Changed
+- **Breaking**: The JSON Schema of a struct or a map with fixed keys has `"additionalProperties": false` only with `unknown_fields: :reject`.
+- **Breaking**: `Spectral.encode/5` and `Spectral.decode/5` on a type that a codec handles now encode to and decode from JSON text, as for other types. Before, they returned the codec output and gave the codec the raw input. Use `:pre_encoded` and `:pre_decoded` for the old behavior.
+- **Breaking**: `nil` in codec output and `term()` values encodes as `null`, not `"nil"`.
+- **Breaking**: With `:pre_encoded`, `nil` for an `atom()` type encodes as `"nil"`, as in JSON text. Before, it was `nil`. To get `null`, put `nil` first in the type: `nil | atom()`.
+- **Breaking**: Decoding `float()` accepts whole numbers such as `1` and gives `1.0`, in all formats. `float() | integer()` now decodes `1` as `1.0`, so put `integer()` first, or set `config :spectra, :float_decoding, :strict` for the old behavior.
+- **Breaking**: The literal types `true` and `false` encode as JSON booleans, not strings. Decoding rejects the strings `"true"` and `"false"` that older versions wrote. To read such JSON, see [Literal booleans from older versions](README.md#literal-booleans-from-older-versions).
+- **Breaking**: The JSON strings `"nil"` and `"1"` no longer decode as the literals `nil` and `1`. With `nil | String.t()`, `"nil"` stays a string. `null` still decodes as `nil`.
+- **Breaking**: A `nil` map key that the type names, as in `%{optional(nil | :a) => integer()}`, encodes as `"nil"`, not `"null"`. Before, decoding dropped the entry.
+- **Breaking**: OpenAPI generation raises `ArgumentError` when two different types get the same component name, or when two endpoints have the same path and method. Before, one of them was dropped.
+- **Breaking**: `nil` for `only` or `field_aliases` raises, and `type_parameters: nil` reaches the codec as `nil`. Before, `nil` meant not set.
+- With `:binary_string` and `:string`, `min_length`, `max_length` and `pattern` are now checked for `binary()` types too. Before, only `String.t()` types were checked.
+- **Breaking**: `min_length` and `max_length` count Unicode code points, as documented. Before, they counted visible characters, so an emoji or an accented letter of several code points counted as one. To cut a text to `max_length`, use `String.codepoints/1`, not `String.slice/3`.
+- **Breaking**: The schema of `nil` alone is `{"type": "null"}`. Before, it was `{"enum": [null]}`, and `{"enum": ["null"]}` in OpenAPI.
+- OpenAPI lists the parameters of an operation in the order in which the code adds them. Before, the order was reversed.
+- A type that refers to another type and has its own `title` keeps the other type's `description` in OpenAPI, for example on a request body.
+- An invalid `spectral` field raises an `ArgumentError` that names the module and the type or function.
+
+### Fixed
+- With `:binary_string` and `:string`, `float()` and `number()` accept an exponent without a decimal point, such as `"1e3"`.
+- JSON Schema and OpenAPI generation supports recursive types.
+- A type that uses an Erlang module, such as `:calendar.date()`, or a keyword list with two or more keys, such as `[a: integer(), b: atom()]`, no longer stops compilation.
+- A type name that starts with an alias or `__MODULE__`, such as `Pay.Card.t()` after `alias My.Pay`, refers to the right module.
+- The JSON Schema of a map with integer keys, such as `%{1 => binary()}`, no longer raises.
+- Variables in a `when` clause of a `@spec` are replaced also inside other types, such as `[a]`.
+
 ## [0.17.1] - 2026-12-07
 
 ### Added

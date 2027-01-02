@@ -169,7 +169,7 @@ defmodule SpectralTest do
 
     assert schema["type"] == "object"
     assert Enum.sort(schema["required"]) == ["city", "street"]
-    assert schema["additionalProperties"] == false
+    refute Map.has_key?(schema, "additionalProperties")
     assert schema["properties"]["city"] == %{"type" => "string"}
     assert schema["properties"]["street"] == %{"type" => "string"}
     assert schema["$schema"] == "https://json-schema.org/draft/2020-12/schema"

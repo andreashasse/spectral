@@ -131,6 +131,9 @@ end
 |--------|----------|--------|
 | `pre_decoded` | `decode` | Input is already a parsed term — skips JSON decoding |
 | `pre_encoded` | `encode`, `schema` | Returns a map/list instead of `iodata()` — skips JSON encoding |
+| `nil_fields: :null \| :omit` | `encode` | Writes `nil` fields as `null` or leaves them out (see [Nil values](#nil-values)) |
+| `unknown_fields: :ignore \| :reject` | `decode`, `schema` | Ignores or rejects JSON keys that the type does not have (see [Extra fields](#extra-fields)) |
+| `float_decoding: :allow_integers \| :strict` | `decode` | Accepts (default) or rejects whole numbers such as `1` for `float()`. In a union, put `integer()` before `float()`, or `1` becomes `1.0` |
 
 ```elixir
 # Input already decoded by a web framework (e.g. Plug already ran Jason.decode!)
@@ -175,7 +178,7 @@ Bang functions (`encode!/3-5`, `decode!/3-5`) raise for any error, including dat
 
 Each `%Spectral.Error{}` has:
 - `location` — path to the failing value, e.g. `["user", "age"]`
-- `type` — `:type_mismatch`, `:missing_data`, `:no_match`, or `:not_matched_fields`
+- `type` — `:type_mismatch`, `:missing_data`, `:no_match`, `:not_matched_fields`, `:unknown_field`, or `:decode_error`
 - `context` — additional context, e.g. `%{type: ..., value: "not a number"}`
 - `message` — human-readable error message, e.g. `"type_mismatch at user.age"`. When spectra adds a hint in `context.message`, it is appended.
 
@@ -321,12 +324,27 @@ JSON. In practice you almost always want to **exclude association fields entirel
 
 ### Extra fields
 
-Extra JSON fields not present in the type specification are silently ignored, enabling forward compatibility:
+Extra JSON fields not present in the type specification are ignored by default:
 
 ```elixir
 json = ~s({"name":"Alice","age":30,"unknown_field":"ignored"})
 Spectral.decode(json, Person, :t, :json)
 # Returns: {:ok, %Person{name: "Alice", age: 30, address: nil}}
+```
+
+Pass `unknown_fields: :reject` to get an `:unknown_field` error instead. The same option on
+`Spectral.schema/4` writes `"additionalProperties": false`:
+
+```elixir
+{:error, [%Spectral.Error{type: :unknown_field, location: ["unknown_field"]}]} =
+  Spectral.decode(json, Person, :t, :json, unknown_fields: :reject)
+```
+
+To reject them everywhere, also in the OpenAPI spec:
+
+```elixir
+# config/config.exs
+config :spectra, :unknown_fields, :reject
 ```
 
 ### Unvalidated types
@@ -541,7 +559,7 @@ not enforce for you.
 
 ## Type Parameters
 
-The `type_parameters` key in a `spectral` attribute attaches a static value to a type. Codecs read it inside `encode/6`, `decode/6`, and `schema/5` by calling `:spectra_type.parameters/1` on the `target_type` argument. When `type_parameters` is absent, that call returns `:undefined`.
+The `type_parameters` key in a `spectral` attribute attaches a static value to a type. Codecs read it inside `encode/6`, `decode/6`, and `schema/5` by calling `:spectra_type.parameters/1` on the `target_type` argument. When `type_parameters` is absent, that call returns `:undefined`. It also does so when the type is used inside another type, such as in a struct field. A codec that must work there reads the parameters from its own type info, as [`MyIds`](#codec-specific-configuration) does.
 
 ### String and binary constraints
 
@@ -584,34 +602,40 @@ defmodule MyIds do
   @type org_id :: String.t()
 
   @impl Spectral.Codec
-  def encode(_format, MyIds, {:type, type, 0}, id, _sp_type, prefix, _config)
-      when type in [:user_id, :org_id] and is_binary(id) do
-    {:ok, prefix <> id}
-  end
-
-  def encode(_format, MyIds, {:type, type, 0}, data, _sp_type, _prefix, _config)
+  def encode(_format, _caller_type_info, {:type, type, 0}, _target_type, id, _config)
       when type in [:user_id, :org_id] do
-    {:error, [%Spectral.Error{type: :type_mismatch, location: [], context: %{type: {:type, type, 0}, value: data}}]}
+    if is_binary(id), do: {:ok, prefix(type) <> id}, else: mismatch(type, id)
   end
 
-  def encode(_format, _module, _type_ref, _data, _sp_type, _params, _config), do: :continue
+  def encode(_format, _caller_type_info, _type_ref, _target_type, _data, _config), do: :continue
 
   @impl Spectral.Codec
-  def decode(_format, MyIds, {:type, type, 0}, encoded, _sp_type, prefix, _config)
-      when type in [:user_id, :org_id] and is_binary(encoded) do
-    prefix_len = byte_size(prefix)
+  def decode(_format, _caller_type_info, {:type, type, 0}, _target_type, encoded, _config)
+      when type in [:user_id, :org_id] do
+    prefix = prefix(type)
 
     case encoded do
-      <<^prefix::binary-size(prefix_len), id::binary>> -> {:ok, id}
-      _ -> {:error, [%Spectral.Error{type: :type_mismatch, location: [], context: %{type: {:type, type, 0}, value: encoded}}]}
+      <<^prefix::binary-size(byte_size(prefix)), id::binary>> -> {:ok, id}
+      _ -> mismatch(type, encoded)
     end
   end
 
-  def decode(_format, _module, _type_ref, _input, _sp_type, _params, _config), do: :continue
+  def decode(_format, _caller_type_info, _type_ref, _target_type, _input, _config), do: :continue
 
   @impl Spectral.Codec
-  def schema(_format, MyIds, {:type, type, 0}, _sp_type, prefix, _config) when type in [:user_id, :org_id] do
-    %{type: "string", pattern: "^" <> prefix}
+  def schema(_format, _caller_type_info, {:type, type, 0}, _target_type, _config)
+      when type in [:user_id, :org_id] do
+    %{type: "string", pattern: "^" <> prefix(type)}
+  end
+
+  def schema(_format, _caller_type_info, _type_ref, _target_type, _config), do: :continue
+
+  defp prefix(type) do
+    __spectra_type_info__() |> Spectral.TypeInfo.get_type(type, 0) |> :spectra_type.parameters()
+  end
+
+  defp mismatch(type, value) do
+    {:error, [%Spectral.Error{type: :type_mismatch, location: [], context: %{type: {:type, type, 0}, value: value}}]}
   end
 end
 ```
@@ -643,6 +667,9 @@ end
 - `type_parameters` — passed as `params` to codec callbacks (see [Custom Codecs](#custom-codecs))
 - `only` — list of field name atoms to include; all other fields are excluded from encode, decode, and schema generation (see [Field Filtering with `only`](#field-filtering-with-only))
 - `field_aliases` — map of field name atoms to JSON key binaries, e.g. `%{first_name: "firstName"}`; applied after `only` filtering (see [Field Aliases](#field-aliases))
+- `field_case` — `:camel` converts all field names to camelCase (see [camelCase Field Names](#camelcase-field-names))
+- `discriminator` — the JSON field that tells the members of a union apart (see [Discriminated Unions](#discriminated-unions))
+- `component_name` — name of the type in OpenAPI `components/schemas` and JSON Schema `$defs`. A `t/0` type gets the last part of its module name, so `MyApp.User.t()` and `MyApp.Admin.User.t()` both become `User`, and building the OpenAPI spec raises. Set `component_name: "AdminUser"` on one of them.
 
 ```elixir
 defmodule Person do
@@ -714,6 +741,65 @@ defmodule MyModule do
 end
 ```
 
+### Discriminated Unions
+
+Set `discriminator` on a union type to choose the member from one JSON field. Encoding and
+decoding then report errors for that member only, and OpenAPI gets `oneOf` with a
+`discriminator`:
+
+```elixir
+defmodule Payments do
+  use Spectral
+
+  spectral discriminator: %{property: "type", source: :struct_name}
+  @type payment :: Payments.Card.t() | Payments.Invoice.t()
+end
+
+Spectral.encode(%Payments.Card{number: "42"}, Payments, :payment)
+# {"number":"42","type":"card"}
+```
+
+`source` decides where the tag comes from:
+
+| `source` | Tag | Members |
+|---|---|---|
+| `:field` | The value of the struct or map field that `property` names, such as `kind: :circle` | Each member has the field, with one atom as its type. `property` is the JSON name, so with `field_case: :camel` the field `kind_of` is `"kindOf"`. For OpenAPI, each member must be a named type |
+| `:struct_name` | The last part of the module name in snake case (`Payments.CreditCard` → `"credit_card"`) | Structs without a field that `property` names |
+| `%{"card" => Payments.Card, "inv" => Payments.Invoice}` | The key in the map | As for `:struct_name`. Every member must be in the map |
+
+With `:struct_name` and a map, encoding adds the tag and decoding removes it. A type that a
+custom codec handles cannot be a member. An invalid union raises `ArgumentError` when it is used.
+
+### Literal booleans from older versions
+
+Spectral 0.17 and earlier wrote the literal types `true` and `false` as the strings `"true"` and
+`"false"`. To accept such strings in JSON, give the literals a codec that reads both forms:
+
+```elixir
+defmodule QuotedBoolean do
+  use Spectral.Codec
+  use Spectral
+
+  @type yes :: true
+  @type no :: false
+
+  @impl true
+  def encode(_format, _type_info, _ref, _type, _data, _config), do: :continue
+
+  @impl true
+  def decode(:json, _type_info, {:type, :yes, 0}, _type, "true", _config), do: {:ok, true}
+  def decode(:json, _type_info, {:type, :no, 0}, _type, "false", _config), do: {:ok, false}
+  def decode(_format, _type_info, _ref, _type, _input, _config), do: :continue
+
+  @impl true
+  def schema(_format, _type_info, _ref, _type, _config), do: :continue
+end
+```
+
+Use `QuotedBoolean.yes()` in place of `true`, and `QuotedBoolean.no()` in place of `false`.
+Spectral 0.17 reads both forms, so old and new code can run at the same time. Remove the codec
+when no JSON that you read has the strings.
+
 ### Field Filtering with `only`
 
 The `only` key restricts which struct fields are included when encoding, decoding, and
@@ -757,7 +843,7 @@ Spectral.decode(~s({"id":1,"name":"Alice","email":"alice@example.com"}), User, :
 # password_hash gets its struct default (nil)
 ```
 
-Excluded fields present in the incoming JSON are silently ignored. Fields excluded by `only`
+Excluded fields present in the incoming JSON are ignored, or rejected with `unknown_fields: :reject`. Fields excluded by `only`
 are filled from the struct's default values on decode (see [Struct defaults](#struct-defaults)).
 
 `only` also works on union types such as `MyStruct | nil`, and propagates through type aliases (local or remote):
@@ -864,7 +950,7 @@ registered automatically — see [Built-in Codecs](#built-in-codecs).
 
 ### Field Aliases
 
-The `field_aliases` key maps Erlang/Elixir field name atoms to custom JSON key binaries. This lets you expose camelCase (or any other naming convention) in your API while keeping snake_case internally.
+The `field_aliases` key maps Erlang/Elixir field name atoms to custom JSON key binaries. To convert all fields to camelCase, use [`field_case`](#camelcase-field-names).
 
 ```elixir
 defmodule User do
@@ -903,6 +989,36 @@ spectral only: [:first_name, :last_name], field_aliases: %{first_name: "firstNam
 spectral field_aliases: %{first_name: "firstName"}
 @type camel_t :: OtherModule.t()  # alias applied when the reference is resolved
 ```
+
+### camelCase Field Names
+
+`field_case: :camel` converts the field names of a type in JSON, JSON Schema and OpenAPI:
+
+```elixir
+defmodule Account do
+  use Spectral
+  defstruct [:user_id, :display_name]
+
+  spectral field_case: :camel
+  @type t :: %Account{user_id: integer(), display_name: String.t() | nil}
+end
+
+Spectral.encode(%Account{user_id: 1, display_name: "Al"}, Account, :t)
+# {"displayName":"Al","userId":1}
+```
+
+It also applies to maps written inside the type. Types that the type refers to by name, such as
+`Address.t()`, keep their own setting. `field_aliases` wins for the fields it lists.
+
+To use camelCase for every type, including types from dependencies:
+
+```elixir
+# config/config.exs
+config :spectra, :field_case, :camel
+```
+
+`spectral field_case: :none` keeps the original names of one type. If two fields get the same
+JSON name, `ArgumentError` is raised.
 
 ### Documenting Functions (Endpoint Metadata)
 

@@ -13,10 +13,6 @@ defmodule Spectral.Codec.String do
   When no params are present the codec acts as a transparent pass-through,
   accepting any binary and producing it unchanged.
 
-  Note: `type_parameters` are only accessible when the codec is invoked directly
-  from a `Spectral` entry point (e.g. `Spectral.encode/decode` called with the
-  type's own module). They are not propagated during mid-traversal dispatch.
-
   ## Registration
 
   Registered automatically when the `:spectral` application starts. To use a
@@ -90,7 +86,7 @@ defmodule Spectral.Codec.String do
   defp check_min_length(_input, _name, nil), do: :ok
 
   defp check_min_length(input, name, min) do
-    if String.length(input) >= min,
+    if length(String.codepoints(input)) >= min,
       do: :ok,
       else:
         {:error,
@@ -106,7 +102,7 @@ defmodule Spectral.Codec.String do
   defp check_max_length(_input, _name, nil), do: :ok
 
   defp check_max_length(input, name, max) do
-    if String.length(input) <= max,
+    if length(String.codepoints(input)) <= max,
       do: :ok,
       else:
         {:error,

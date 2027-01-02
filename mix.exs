@@ -31,7 +31,10 @@ defmodule Spectral.MixProject do
 
   defp deps do
     [
-      {:spectra, "~> 0.17.2"},
+      {:spectra,
+       github: "andreashasse/spectra",
+       ref: "abc32a2beb6cf94ed6e93ce938e18e259b66bc35",
+       override: true},
       {:stream_data, "~> 1.1", only: :test},
       {:cover_diff, "~> 0.1.0", only: :test, runtime: false},
       # Code quality tools

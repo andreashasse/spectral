@@ -139,6 +139,14 @@ defmodule TypeInfoEquivalenceTest do
     end
   end
 
+  test "AbstractCodeEdgesModule: compile-time type_info matches runtime" do
+    compile_time = AbstractCodeEdgesModule.__spectra_type_info__()
+    runtime = runtime_type_info(AbstractCodeEdgesModule)
+
+    assert types_map(compile_time) == types_map(runtime)
+    assert functions_map(compile_time) == functions_map(runtime)
+  end
+
   # ---------------------------------------------------------------------------
   # MultiClauseSpecModule: multi-clause spec order — regression for reversed
   # spec accumulation bug
